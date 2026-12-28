@@ -1,0 +1,25 @@
+{
+    "name": "sandpost/sandpost",
+    "description": "Wait for, read and check real emails in your tests, with Sandpost.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["email", "testing", "smtp", "sandbox", "phpunit"],
+    "homepage": "https://sandpost.io",
+    "require": {
+        "php": ">=8.3",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload": {
+        "psr-4": { "Sandpost\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Sandpost\\Tests\\": "tests/" }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
