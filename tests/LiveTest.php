@@ -7,6 +7,7 @@ namespace Sandpost\Tests;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Sandpost\Exception\TimeoutException;
+use Sandpost\Project;
 use Sandpost\Sandbox;
 
 /**
@@ -48,5 +49,31 @@ final class LiveTest extends TestCase
             self::fail('The deleted message was found.');
         } catch (TimeoutException) {
         }
+    }
+
+    /**
+     * With SANDPOST_PROJECT_TOKEN and SANDPOST_PROJECT_ID too: a project
+     * token makes a sandbox, mail goes in through its own SMTP login, and
+     * the sandbox is deleted with it.
+     */
+    public function testAProjectTokenMakesAndDeletesASandbox(): void
+    {
+        foreach (['SANDPOST_PROJECT_TOKEN', 'SANDPOST_PROJECT_ID', 'SANDPOST_SMTP_HOST', 'SANDPOST_SMTP_PORT'] as $name) {
+            if (getenv($name) === false) {
+                self::markTestSkipped("Set $name to run against a real Sandpost.");
+            }
+        }
+        $project = new Project((string) getenv('SANDPOST_PROJECT_TOKEN'), (string) getenv('SANDPOST_PROJECT_ID'), getenv('SANDPOST_API_URL') ?: null);
+        $sandbox = $project->createSandbox('php-client-'.bin2hex(random_bytes(3)));
+        try {
+            self::assertNotNull($sandbox->smtp?->password);
+            $inbox = $sandbox->uniqueAddress('own-login');
+            Smtp::send($inbox->address, 'Hello', "Your code is 135790.\r\n", $sandbox->smtp->username, $sandbox->smtp->password);
+            self::assertSame('135790', $inbox->waitForMessage(timeout: 20)->code());
+            self::assertContains($sandbox->id, array_map(static fn ($s) => $s->id, $project->sandboxes()));
+        } finally {
+            $project->deleteSandbox($sandbox);
+        }
+        self::assertNotContains($sandbox->id, array_map(static fn ($s) => $s->id, $project->sandboxes()));
     }
 }

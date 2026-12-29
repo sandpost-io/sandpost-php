@@ -12,7 +12,7 @@ use Sandpost\Exception\TransportException;
  */
 final class CurlTransport implements Transport
 {
-    public function send(string $method, string $url, array $headers, int $timeout): Response
+    public function send(string $method, string $url, array $headers, int $timeout, ?string $body = null): Response
     {
         $handle = curl_init($url);
         $lines = [];
@@ -28,11 +28,14 @@ final class CurlTransport implements Transport
             \CURLOPT_FOLLOWLOCATION => false,
             \CURLOPT_PROTOCOLS => \CURLPROTO_HTTPS | \CURLPROTO_HTTP,
         ]);
-        $body = curl_exec($handle);
-        if ($body === false) {
+        if ($body !== null) {
+            curl_setopt($handle, \CURLOPT_POSTFIELDS, $body);
+        }
+        $answer = curl_exec($handle);
+        if ($answer === false) {
             throw new TransportException(sprintf('Sandpost could not be reached: %s', curl_error($handle)));
         }
 
-        return new Response(curl_getinfo($handle, \CURLINFO_RESPONSE_CODE), (string) $body);
+        return new Response(curl_getinfo($handle, \CURLINFO_RESPONSE_CODE), (string) $answer);
     }
 }

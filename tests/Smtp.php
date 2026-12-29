@@ -6,7 +6,7 @@ namespace Sandpost\Tests;
 
 /**
  * A minimal SMTP client for the live tests, with STARTTLS, reading
- * SANDPOST_SMTP_HOST, _PORT, _USERNAME, _PASSWORD and, for a certificate
+ * SANDPOST_SMTP_HOST, _PORT, _USERNAME, _PASSWORD (unless given) and, for a certificate
  * that is not public, _CAFILE.
  */
 final class Smtp
@@ -15,12 +15,12 @@ final class Smtp
      * Sends a plain-text message, trying again for up to a minute while the
      * gateway answers with a temporary (4xx) refusal, as mailers do.
      */
-    public static function send(string $to, string $subject, string $body): void
+    public static function send(string $to, string $subject, string $body, ?string $username = null, ?string $password = null): void
     {
         $deadline = microtime(true) + 60;
         while (true) {
             try {
-                self::attempt($to, $subject, $body);
+                self::attempt($to, $subject, $body, $username ?? (string) getenv('SANDPOST_SMTP_USERNAME'), $password ?? (string) getenv('SANDPOST_SMTP_PASSWORD'));
 
                 return;
             } catch (TemporaryFailure $failure) {
@@ -32,7 +32,7 @@ final class Smtp
         }
     }
 
-    private static function attempt(string $to, string $subject, string $body): void
+    private static function attempt(string $to, string $subject, string $body, string $username, string $password): void
     {
         $host = (string) getenv('SANDPOST_SMTP_HOST');
         $socket = stream_socket_client(sprintf('tcp://%s:%s', $host, getenv('SANDPOST_SMTP_PORT')), $code, $error, 10);
@@ -66,7 +66,7 @@ final class Smtp
                 throw new \RuntimeException('TLS failed.');
             }
             $say('EHLO php-client.test', '250');
-            $say('AUTH PLAIN '.base64_encode("\0".getenv('SANDPOST_SMTP_USERNAME')."\0".getenv('SANDPOST_SMTP_PASSWORD')), '235');
+            $say('AUTH PLAIN '.base64_encode("\0".$username."\0".$password), '235');
             $say('MAIL FROM:<shop@example.test>', '250');
             $say("RCPT TO:<$to>", '250');
             $say('DATA', '354');

@@ -10,7 +10,7 @@ use Sandpost\Transport;
 /** Answers with prepared responses and remembers each request. */
 final class FakeTransport implements Transport
 {
-    /** @var list<array{method: string, url: string, headers: array<string, string>, timeout: int}> */
+    /** @var list<array{method: string, url: string, headers: array<string, string>, timeout: int, body: ?string}> */
     public array $requests = [];
 
     /** @param list<Response> $responses */
@@ -18,9 +18,9 @@ final class FakeTransport implements Transport
     {
     }
 
-    public function send(string $method, string $url, array $headers, int $timeout): Response
+    public function send(string $method, string $url, array $headers, int $timeout, ?string $body = null): Response
     {
-        $this->requests[] = compact('method', 'url', 'headers', 'timeout');
+        $this->requests[] = compact('method', 'url', 'headers', 'timeout', 'body');
 
         return array_shift($this->responses) ?? throw new \LogicException('No response prepared.');
     }

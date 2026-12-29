@@ -47,6 +47,33 @@ fast email is never missed. It waits at most 60 seconds, and throws
 Codes are a guess: digits or capital letters and digits mixed, next to
 words such as "code" or "verification", or alone on a line.
 
+## A sandbox per CI run
+
+With a **project token** (made from the project's **API tokens** link on the
+dashboard) CI can create its own sandbox and delete it afterwards. Set
+`SANDPOST_API_TOKEN` and `SANDPOST_PROJECT_ID`:
+
+```php
+use Sandpost\Project;
+
+$project = Project::fromEnvironment();
+$sandbox = $project->createSandbox('ci-'.getenv('CI_JOB_ID'));
+
+// The SMTP login, password included: this is the only time it is known.
+$sandbox->smtp->dsn();     // smtp://sbx-...:...@smtp.sandpost.io:587, for MAILER_DSN
+$sandbox->smtp->username;
+$sandbox->smtp->password;
+
+try {
+    // ... run the tests, reading mail with $sandbox as above ...
+} finally {
+    $project->deleteSandbox($sandbox);
+}
+```
+
+`$project->sandboxes()` lists the project's sandboxes, to delete any a
+crashed job left behind. An organization may have 100.
+
 ## More
 
 ```php
