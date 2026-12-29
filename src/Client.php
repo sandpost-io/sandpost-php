@@ -15,6 +15,10 @@ use Sandpost\Exception\ApiException;
 final class Client
 {
     public const string DEFAULT_URL = 'https://api.sandpost.io';
+    /** Times a request over the organization's rate is tried again. */
+    private const int RATE_RETRIES = 3;
+    /** The longest wait before trying again, in seconds. */
+    private const int MAX_RETRY_AFTER = 10;
 
     private readonly string $url;
     private readonly Transport $transport;
@@ -59,13 +63,16 @@ final class Client
         if ($body !== null) {
             $headers['Content-Type'] = 'application/json';
         }
-        $response = $this->transport->send(
-            $method,
-            $url,
-            $headers,
-            $timeout,
-            $body === null ? null : json_encode($body, \JSON_THROW_ON_ERROR),
-        );
+        $encoded = $body === null ? null : json_encode($body, \JSON_THROW_ON_ERROR);
+        // Over the organization's request rate, the API answers 429 with
+        // Retry-After: wait that long and try again, a few times.
+        for ($retries = 0; ; ++$retries) {
+            $response = $this->transport->send($method, $url, $headers, $timeout, $encoded);
+            if ($response->status !== 429 || $response->retryAfter === null || $retries === self::RATE_RETRIES) {
+                break;
+            }
+            sleep(min(max($response->retryAfter, 1), self::MAX_RETRY_AFTER));
+        }
         if ($response->status >= 400) {
             throw ApiException::fromResponse($response);
         }

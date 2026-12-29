@@ -76,6 +76,29 @@ final class SandboxTest extends TestCase
         $sandbox->messages();
     }
 
+    public function testARequestOverTheRateIsTriedAgainAfterRetryAfter(): void
+    {
+        $tooMany = '{"error":"too_many_requests","message":"Too many requests."}';
+        $transport = new FakeTransport([new Response(429, $tooMany, 1), new Response(200, '{"messages":[]}')]);
+        $sandbox = new Sandbox(self::TOKEN, self::SANDBOX, transport: $transport);
+
+        $started = microtime(true);
+        self::assertSame([], $sandbox->messages());
+        self::assertGreaterThanOrEqual(1.0, microtime(true) - $started);
+        self::assertCount(2, $transport->requests);
+    }
+
+    public function testA429WithoutRetryAfterIsNotTriedAgain(): void
+    {
+        $sandbox = new Sandbox(self::TOKEN, self::SANDBOX, transport: new FakeTransport([
+            new Response(429, '{"error":"too_many_waits","message":"At most 200 waits."}'),
+        ]));
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessage('too_many_waits');
+        $sandbox->waitForMessage(to: 'x@example.test', timeout: 5);
+    }
+
     public function testUniqueAddressesDifferAndAreTidy(): void
     {
         $sandbox = new Sandbox(self::TOKEN, self::SANDBOX, transport: new FakeTransport([]));

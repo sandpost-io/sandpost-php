@@ -91,6 +91,10 @@ status and the API's error code (`unauthorized`, `not_found`, ...). Every
 exception the library throws about Sandpost implements
 `Sandpost\Exception\SandpostException`.
 
+Over the organization's request rate, the API answers 429 with
+`Retry-After`; the library waits that long, up to 10 seconds, and tries
+again, three times at most.
+
 ## Tests
 
 ```sh
